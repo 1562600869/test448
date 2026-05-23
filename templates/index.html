@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>任务派发系统</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="app-container">
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>任务管理</h2>
+                <p class="user-info">欢迎，<span id="currentUser">{{.Username}}</span></p>
+            </div>
+            <nav class="nav-menu">
+                <a href="#" class="nav-item active" data-view="projects">
+                    <span class="nav-icon">📁</span> 项目管理
+                </a>
+                <a href="#" class="nav-item" data-view="tasks">
+                    <span class="nav-icon">✅</span> 任务看板
+                </a>
+                <a href="#" class="nav-item" data-view="myTasks">
+                    <span class="nav-icon">📋</span> 我的任务
+                </a>
+                <a href="#" class="nav-item" data-view="stats">
+                    <span class="nav-icon">📊</span> 工作量统计
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <a href="/logout" class="btn btn-logout">退出登录</a>
+            </div>
+        </aside>
+
+        <main class="main-content">
+            <div id="view-projects" class="view active">
+                <div class="view-header">
+                    <h1>项目管理</h1>
+                    <button class="btn btn-primary" onclick="showCreateProjectModal()">+ 新建项目</button>
+                </div>
+                <div id="projectsList" class="projects-grid"></div>
+            </div>
+
+            <div id="view-tasks" class="view">
+                <div class="view-header">
+                    <div>
+                        <h1>任务看板</h1>
+                        <select id="taskProjectSelect" onchange="loadTasks()"></select>
+                    </div>
+                    <div>
+                        <button class="btn btn-secondary" onclick="showWorkflowModal()">⚙ 工作流设置</button>
+                        <button class="btn btn-primary" onclick="showCreateTaskModal()">+ 新建任务</button>
+                    </div>
+                </div>
+                <div id="kanbanBoard" class="kanban-board"></div>
+            </div>
+
+            <div id="view-myTasks" class="view">
+                <div class="view-header">
+                    <h1>我的任务</h1>
+                    <p class="subtitle">按截止日期排序</p>
+                </div>
+                <div id="myTasksList" class="task-list"></div>
+            </div>
+
+            <div id="view-stats" class="view">
+                <div class="view-header">
+                    <h1>工作量统计</h1>
+                    <p class="subtitle">本月完成任务数</p>
+                </div>
+                <div class="stats-container">
+                    <canvas id="statsChart" width="800" height="400"></canvas>
+                    <div id="statsTable" class="stats-table"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <div id="projectModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3 id="projectModalTitle">新建项目</h3>
+                <span class="close" onclick="closeModal('projectModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>项目名称</label>
+                    <input type="text" id="projectName" required>
+                </div>
+                <div class="form-group">
+                    <label>项目描述</label>
+                    <textarea id="projectDesc" rows="3"></textarea>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('projectModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveProject()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="projectDetailModal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="detailProjectName">项目详情</h3>
+                <span class="close" onclick="closeModal('projectDetailModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="detail-section">
+                    <h4>基本信息</h4>
+                    <p id="detailProjectDesc"></p>
+                    <p class="muted">创建者：<span id="detailProjectOwner"></span></p>
+                </div>
+                <div class="detail-section">
+                    <h4>成员管理</h4>
+                    <div class="member-add">
+                        <input type="text" id="inviteUsername" placeholder="输入用户名邀请成员">
+                        <button class="btn btn-primary" onclick="inviteMember()">邀请</button>
+                    </div>
+                    <div id="membersList" class="members-list"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" id="deleteProjectBtn" onclick="deleteProject()">删除项目</button>
+                <button class="btn btn-secondary" onclick="closeModal('projectDetailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskModal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="taskModalTitle">新建任务</h3>
+                <span class="close" onclick="closeModal('taskModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <label>任务标题</label>
+                    <input type="text" id="taskTitle" required>
+                </div>
+                <div class="form-group">
+                    <label>任务描述</label>
+                    <textarea id="taskDesc" rows="4"></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>优先级</label>
+                        <select id="taskPriority">
+                            <option value="1">低</option>
+                            <option value="2" selected>中</option>
+                            <option value="3">高</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>截止日期</label>
+                        <input type="date" id="taskDueDate">
+                    </div>
+                    <div class="form-group">
+                        <label>指派给</label>
+                        <select id="taskAssignee"></select>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>状态</label>
+                        <select id="taskWorkflow"></select>
+                    </div>
+                    <div class="form-group">
+                        <label>父任务（可选）</label>
+                        <select id="taskParent">
+                            <option value="0">无</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('taskModal')">取消</button>
+                <button class="btn btn-primary" onclick="saveTask()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="taskDetailModal" class="modal">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3 id="detailTaskTitle">任务详情</h3>
+                <span class="close" onclick="closeModal('taskDetailModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <div class="task-detail-header">
+                    <span id="detailTaskStatus" class="status-badge"></span>
+                    <span id="detailTaskPriority" class="priority-badge"></span>
+                </div>
+                <div class="detail-section">
+                    <p id="detailTaskDesc"></p>
+                    <div class="task-meta">
+                        <span>报告人：<span id="detailTaskReporter"></span></span>
+                        <span>负责人：<span id="detailTaskAssignee"></span></span>
+                        <span>截止日期：<span id="detailTaskDueDate"></span></span>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h4>快速操作</h4>
+                    <div class="status-transition">
+                        <button class="btn btn-status" id="prevStatusBtn" onclick="changeTaskStatus(-1)">← 上一状态</button>
+                        <button class="btn btn-status" id="nextStatusBtn" onclick="changeTaskStatus(1)">下一状态 →</button>
+                    </div>
+                </div>
+
+                <div class="detail-section">
+                    <h4>评论</h4>
+                    <div class="comment-form">
+                        <textarea id="commentContent" rows="2" placeholder="添加评论..."></textarea>
+                        <input type="text" id="commentAttachment" placeholder="附件URL（可选）">
+                        <button class="btn btn-primary" onclick="addComment()">发送</button>
+                    </div>
+                    <div id="commentsList" class="comments-list"></div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-danger" onclick="deleteTask()">删除任务</button>
+                <button class="btn btn-secondary" onclick="closeModal('taskDetailModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="workflowModal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>工作流设置</h3>
+                <span class="close" onclick="closeModal('workflowModal')">&times;</span>
+            </div>
+            <div class="modal-body">
+                <p class="muted">拖动调整顺序，或点击编辑。默认：待处理 → 进行中 → 待审核 → 完成</p>
+                <div id="workflowList" class="workflow-list"></div>
+                <div class="workflow-add">
+                    <input type="text" id="newWorkflowName" placeholder="新状态名称">
+                    <input type="color" id="newWorkflowColor" value="#6b7280">
+                    <button class="btn btn-primary" onclick="addWorkflow()">添加状态</button>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeModal('workflowModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <input type="hidden" id="currentUserID" value="{{.UserID}}">
+    <input type="hidden" id="currentUsername" value="{{.Username}}">
+    <input type="hidden" id="currentProjectID" value="0">
+    <input type="hidden" id="editingProjectID" value="0">
+    <input type="hidden" id="editingTaskID" value="0">
+    <input type="hidden" id="currentTaskID" value="0">
+    <input type="hidden" id="currentTaskWorkflowID" value="0">
+
+    <script src="/static/app.js"></script>
+</body>
+</html>
